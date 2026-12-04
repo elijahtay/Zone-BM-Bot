@@ -1,163 +1,94 @@
-# FM Checklist Bot 🤖
+# Zone BM Checklist Bot 🤖
 
-A Telegram bot for teams to access and track daily FM checklists sourced from Google Sheets.
+A Telegram bot (and Telegram Mini App) for Zone BM teams to work through their daily checklist, sourced from Google Sheets.
 
 ---
 
 ## Features
 
-- 📋 Browse tasks from Google Sheets with categories
-- 📖 View instructions & equipment list per task
-- 📍 See where to collect equipment
-- ✅ Mark tasks done/undone per team independently
-- 📊 Progress bar for each team
-- 🔄 Automatic daily reset at 3 AM SGT
-- 🔐 Admin commands for manual reset and cross-team summary
+- 🗓️ Weekday Zone BM or 🧹 Weekend Reset, chosen once a day by the first person to open the bot
+- 👥 Pick your team; see only your team's areas
+- 📖 Instructions, equipment and photo guide per task
+- ✅ Tick tasks done/undone, with who did each one
+- ✨ **Checklist Mini App**: a full-screen checklist inside Telegram (search, hide done, tick all, photo guides)
+- 📊 Team progress, plus an all-teams summary for admins and an optional midday post to a group
+- 🔄 Automatic daily reset at 3 AM SGT; `/reload` re-reads the sheet without losing ticks
+- 🎄 Christmas look from 1 Dec to 6 Jan (set `THEME=off` to turn it off)
+
+Progress is kept in memory: a restart or redeploy clears today's ticks.
 
 ---
 
-## Project Structure
+## Files
 
 ```
-fm-checklist-bot/
-├── bot.py              # Entry point
-├── config.py           # All config & env vars
-├── sheets.py           # Google Sheets integration
-├── store.py            # In-memory progress tracking
-├── scheduler.py        # Daily reset scheduler
-├── handlers/
-│   ├── start.py        # /start + team selection
-│   ├── checklist.py    # Browse, detail, toggle
-│   └── admin.py        # /reset, /summary
-├── requirements.txt
-├── railway.toml
-├── .env.example
-└── .gitignore
+bot.py           # The bot: chat flow, Google Sheets, schedules, and the Mini App's logic
+miniapp.py       # Web server for the Mini App (checks Telegram's signature on every request)
+webapp/          # Mini App page: index.html, app.css, app.js
+requirements.txt
+railway.toml
+.env.example
 ```
 
 ---
 
-## Google Sheets Setup
+## Google Sheet
 
-### 1. Create your sheet
+Two tabs: `Tasks` (weekday) and `Weekend`. Column headers (all configurable):
 
-Your sheet should have these column headers (names are configurable):
+| Task | Category | Task Description | Equipment | Area | Photo |
+|------|----------|------------------|-----------|------|-------|
 
-| Task | Category | Instructions | Equipment | Location |
-|------|----------|--------------|-----------|----------|
-| Clean AHU filters | ACMV | 1. Switch off AHU... | Filter brush, cloth | Level 3 Store Room |
-| Check fire extinguisher | Safety | Inspect pressure gauge... | None | In-situ |
+`Area` must match the team → area list in `TEAM_AREAS` in `bot.py` exactly. `Photo` can be a Google Drive share link (the file must be shared as "Anyone with the link").
 
-### 2. Create a Service Account
-
-1. Go to [Google Cloud Console](https://console.cloud.google.com/)
-2. Create a new project (or use existing)
-3. Enable **Google Sheets API** and **Google Drive API**
-4. Go to **IAM & Admin → Service Accounts → Create Service Account**
-5. Download the JSON key file
-6. **Share your Google Sheet** with the service account email (e.g. `bot@project.iam.gserviceaccount.com`) — Viewer access is enough
+Share the sheet with the service account's email (Viewer is enough).
 
 ---
 
-## Telegram Bot Setup
+## Railway variables
 
-1. Message [@BotFather](https://t.me/BotFather) on Telegram
-2. Send `/newbot` and follow prompts
-3. Copy the **Bot Token**
-4. Set bot commands (optional but recommended):
-   ```
-   /setcommands → your bot → paste:
-   start - Select your team
-   checklist - View today's checklist
-   progress - See your team's progress
-   ```
+| Variable | Required | Notes |
+|----------|----------|-------|
+| `BOT_TOKEN` | ✅ | From BotFather |
+| `GOOGLE_SHEET_ID` | ✅ | From the sheet's URL |
+| `GOOGLE_CREDENTIALS_JSON` | ✅ | Service-account JSON key |
+| `ADMIN_USER_IDS` | ✅ | Comma-separated Telegram user IDs allowed to use `/reset`, `/reload`, `/summary` |
+| `WEBAPP_URL` | for Mini App | This service's public `https://` address (Railway → Settings → Networking → Generate Domain). Leave blank to turn the Mini App off |
+| `WEBAPP_LINK` | optional | `t.me/<bot>/<app>` link from BotFather's `/newapp`, so group chats get an "Open Checklist App" button too |
+| `SUMMARY_CHAT_IDS` | optional | Chat IDs that get the all-teams progress at `MIDDAY_HOUR` (default 12) SGT |
+| `THEME` | optional | `auto` (default), `christmas` or `off` |
+| `RESET_HOUR` / `RESET_MINUTE` | optional | Daily reset time, SGT (default 03:00) |
+| `SHEET_TAB_NAME`, `WEEKEND_SHEET_TAB_NAME`, `COL_*` | optional | See `.env.example` |
+
+Railway sets `PORT` itself; the Mini App listens on it.
+
+### Turning on the Mini App
+
+1. Railway → the service → **Settings → Networking → Generate Domain**.
+2. Set `WEBAPP_URL` to that address (e.g. `https://zone-bm.up.railway.app`) and redeploy.
+3. The bot adds a **Checklist** button beside the message box in private chats, and an **Open Checklist App** button to the main menu.
+4. Optional, for group chats: in BotFather run `/newapp`, give it the same URL, and set `WEBAPP_LINK` to the `t.me/...` link it gives you.
 
 ---
 
-## Local Development
+## Commands
+
+| Command | Who | What |
+|---------|-----|------|
+| `/start` | All | Pick Weekday/Weekend (first person each day) and your team |
+| `/checklist` | All | Today's checklist |
+| `/progress` | All | Your team's progress |
+| `/summary` | Admin | All teams' progress |
+| `/reload` | Admin | Re-read the sheet; today's ticks are kept |
+| `/reset` | Admin | Clear all ticks, re-read the sheet and ask Weekday/Weekend again |
+
+---
+
+## Local development
 
 ```bash
-# Clone the repo
-git clone https://github.com/YOUR_USERNAME/fm-checklist-bot.git
-cd fm-checklist-bot
-
-# Install dependencies
+python3 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
-
-# Set up environment
-cp .env.example .env
-# Edit .env with your values
-
-# Run the bot
+cp .env.example .env   # fill in your values
 python bot.py
 ```
-
----
-
-## Deploying to Railway
-
-### 1. Push to GitHub
-
-```bash
-git init
-git add .
-git commit -m "Initial commit"
-git remote add origin https://github.com/YOUR_USERNAME/fm-checklist-bot.git
-git push -u origin main
-```
-
-### 2. Deploy on Railway
-
-1. Go to [railway.app](https://railway.app) and sign in
-2. Click **New Project → Deploy from GitHub Repo**
-3. Select your repository
-4. Go to **Variables** tab and add all the variables from `.env.example`:
-
-| Variable | Value |
-|----------|-------|
-| `BOT_TOKEN` | From BotFather |
-| `GOOGLE_SHEET_ID` | From your Sheet URL |
-| `GOOGLE_CREDENTIALS_JSON` | Full JSON key (one line) |
-| `SHEET_TAB_NAME` | e.g. `Checklist` |
-| `COL_TASK` | e.g. `Task` |
-| `COL_CATEGORY` | e.g. `Category` |
-| `COL_INSTRUCTIONS` | e.g. `Instructions` |
-| `COL_EQUIPMENT` | e.g. `Equipment` |
-| `COL_LOCATION` | e.g. `Location` |
-| `TEAM_NAMES` | e.g. `Team Alpha,Team Bravo,Team Charlie` |
-| `ADMIN_USER_IDS` | Your Telegram user ID |
-| `RESET_HOUR` | `3` (3 AM SGT) |
-| `RESET_MINUTE` | `0` |
-
-5. Railway will auto-deploy. Check **Logs** tab to confirm `Bot is running...`
-
-> **Tip:** To find your Telegram user ID, message [@userinfobot](https://t.me/userinfobot)
-
----
-
-## Bot Commands
-
-| Command | Who | Description |
-|---------|-----|-------------|
-| `/start` | All | Select team, get started |
-| `/checklist` | All | Browse today's task list |
-| `/progress` | All | View your team's progress |
-| `/reset` | Admin only | Manually reset all progress + refresh tasks |
-| `/summary` | Admin only | View progress across all teams |
-
----
-
-## Customising Team Names
-
-Update `TEAM_NAMES` in your Railway environment variables:
-```
-TEAM_NAMES=Zone A,Zone B,Zone C
-```
-Changes take effect on next deployment or bot restart.
-
----
-
-## Notes
-
-- Progress is **in-memory** — it resets if the bot restarts. For persistent storage across restarts, a database (e.g. Railway PostgreSQL) can be added later.
-- Tasks are **cached** from Google Sheets on first load and refreshed at each daily reset. Use `/reset` to force a refresh immediately.

@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Zone BM Checklist</title>
+  <link rel="stylesheet" href="/static/app.css">
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <script src="/static/app.js" defer></script>
+</head>
+<body>
+  <header class="hero" id="hero">
+    <div class="snow" aria-hidden="true"></div>
+    <div class="hero-top">
+      <h1 id="title">Zone BM Checklist</h1>
+      <button type="button" class="chip" id="who" hidden aria-label="Change team"></button>
+    </div>
+    <p class="season" id="season" hidden></p>
+    <p class="date" id="date"></p>
+    <div class="overall" id="overall" hidden aria-live="polite">
+      <div class="bar"><span id="overallFill"></span></div>
+      <span id="overallText"></span>
+    </div>
+  </header>
+
+  <!-- Weekday / Weekend question (asked once a day, for everyone) -->
+  <section id="view-mode" class="view chooser" hidden>
+    <h2>Which checklist is this?</h2>
+    <p class="hint">This applies for everyone until an admin runs /reset.</p>
+    <button type="button" class="choice" data-weekend="false">🗓️ Weekday Zone BM</button>
+    <button type="button" class="choice" data-weekend="true">🧹 Weekend Reset</button>
+  </section>
+
+  <!-- Team picker -->
+  <section id="view-team" class="view chooser" hidden>
+    <h2>Pick your team</h2>
+    <div id="teamList" class="team-list"></div>
+  </section>
+
+  <!-- Checklist -->
+  <section id="view-checklist" class="view" hidden>
+    <p class="mode-note" id="modeNote" hidden></p>
+    <p class="areas" id="areas"></p>
+    <p class="notice" id="notice" hidden></p>
+    <div class="tools">
+      <input type="search" id="search" placeholder="Search tasks" autocomplete="off" aria-label="Search tasks">
+      <label class="toggle"><input type="checkbox" id="hideDone"> Hide done</label>
+    </div>
+    <main id="groups" aria-busy="true"></main>
+    <p class="empty" id="empty" hidden></p>
+  </section>
+
+  <!-- Full-size photo -->
+  <div class="lightbox" id="lightbox" hidden role="dialog" aria-modal="true" aria-label="Task photo">
+    <img id="lightboxImg" alt="Task photo">
+    <button type="button" class="close" id="lightboxClose" aria-label="Close photo">✕</button>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+</body>
+</html>
